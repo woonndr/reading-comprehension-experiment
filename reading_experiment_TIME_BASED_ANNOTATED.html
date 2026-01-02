@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Comprehension Experiment - Time-of-Day Effects Study</title>
+    
+    <!-- 
+    ============================================================================
+    ANNOTATED EXPERIMENT FILE
+    ============================================================================
+    
+    EXPERIMENT: Time-of-Day Effects on L2 Reading Comprehension
+    AUTHOR: Ahata KHAI
+    PLATFORM: jsPsych 7.3.4
+    DATE: January 2026
+    
+    RESEARCH QUESTION:
+    Does reading comprehension speed and accuracy vary across different times 
+    of day (morning vs evening) when processing texts of varying lexical complexity?
+    
+    HYPOTHESIS:
+    Evening sessions (when fatigue is highest) will demonstrate:
+    - Increased reading time compared to morning sessions
+    - Decreased comprehension accuracy
+    - Greater performance decline on complex texts vs. simple texts
+    
+    EXPERIMENTAL DESIGN:
+    - Design type: Within-subjects (repeated measures)
+    - Each participant completes TWO sessions at different times
+    
+    INDEPENDENT VARIABLES:
+    1. Time of day (2 levels): Morning (8:00-10:59) vs Evening (18:00-20:59)
+    2. Text complexity (3 levels): Easy, Medium, Hard
+    
+    DEPENDENT VARIABLES:
+    1. Reading time (milliseconds) - time to read each text
+    2. Comprehension accuracy (binary: 0 or 1) - correctness of answers
+    3. Response time (milliseconds) - time to answer each question
+    
+    CONTROL VARIABLES:
+    1. English proficiency level (collected in morning session only)
+    2. Stanford Sleepiness Scale (collected at start of each session)
+    3. Text length (approximately 110-125 words per text)
+    4. Number of questions (2 binary Y/N questions per text)
+    
+    MATERIALS:
+    - 6 total texts (3 for morning, 3 for evening)
+    - Each session has 1 easy, 1 medium, 1 hard text
+    - All texts are factual/informative in nature
+    - Binary comprehension questions (Yes/No responses)
+    
+    COUNTERBALANCING:
+    - Different texts used in morning vs evening to avoid practice effects
+    - Complexity order fixed within session (easy → medium → hard)
+    
+    ============================================================================
+    -->
+    
+    <!-- jsPsych 7.3.4 Core Library -->
+    <script src="https://unpkg.com/jspsych@7.3.4"></script>
+    
+    <!-- jsPsych Plugins for different trial types -->
+    <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1.1.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-likert@1.1.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-multi-choice@1.1.3"></script>
+    
+    <!-- jsPsych CSS for standard experiment styling -->
+    <link href="https://unpkg.com/jspsych@7.3.4/css/jspsych.css" rel="stylesheet" type="text/css" />
+    
+    <style>
+        /* Custom CSS for experiment appearance */
+        body {
+            background-color: white;
+            font-family: Arial, sans-serif;
+        }
+        
+        .jspsych-content {
+            max-width: 900px;
+            font-size: 18px;
+        }
+        
+        /* Styling for reading text display */
+        .reading-text {
+            line-height: 1.8;
+            text-align: left;
+            padding: 40px;
+            font-size: 20px;
+        }
+        
+        /* Styling for comprehension questions */
+        .question-text {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        
+        /* Styling for instruction screens */
+        .instructions {
+            line-height: 1.6;
+            text-align: left;
+            padding: 30px;
+        }
+        
+        /* Hint text (e.g., "Press SPACE") */
+        .hint {
+            color: gray;
+            font-size: 16px;
+            margin-top: 30px;
+        }
+        
+        /* Error message for access outside allowed times */
+        .time-error {
+            background-color: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            max-width: 600px;
+            margin: 100px auto;
+        }
+    </style>
+</head>
+<body>
+    <!-- Placeholder for time restriction message -->
+    <div id="time-check"></div>
+</body>
+<script>
+
+// ============================================================================
+// TIME-BASED ACCESS CONTROL
+// ============================================================================
+// 
+// PURPOSE: Automatically determine which session (morning/evening) based on
+// the participant's current local time. This ensures:
+// 1. Participants complete sessions at appropriate times
+// 2. Natural fatigue differences between morning/evening
+// 3. No manual session selection (reduces user error)
+// 
+// IMPLEMENTATION:
+// - Morning window: 8:00-10:59 (3 hours)
+// - Evening window: 18:00-20:59 (3 hours)
+// - Outside these times: Access denied with informative message
+// ============================================================================
+
+/**
+ * Determines the current session based on local time
+ * @returns {string|null} 'morning', 'evening', or null if outside allowed times
+ */
+function getCurrentSession() {
+    const now = new Date();
+    const hour = now.getHours(); // 0-23
+    
+    // MORNING SESSION: 8:00 AM - 10:59 AM
+    if (hour >= 8 && hour < 11) {
+        return 'morning';
+    }
+    
+    // EVENING SESSION: 6:00 PM - 8:59 PM
+    if (hour >= 18 && hour < 21) {
+        return 'evening';
+    }
+    
+    // Outside allowed time windows
+    return null;
+}
+
+// Determine current session
+const SESSION = getCurrentSession();
+
+// If outside allowed time, display error message and stop experiment
+if (!SESSION) {
+    document.getElementById('time-check').innerHTML = `
+        <div class="time-error">
+            <h2>⏰ Access Restricted</h2>
+            <p style="font-size: 20px;">This experiment can only be accessed during specific times:</p>
+            <br>
+            <p style="font-size: 18px;"><strong>MORNING SESSION:</strong> 8:00 - 10:59</p>
+            <p style="font-size: 18px;"><strong>EVENING SESSION:</strong> 18:00 - 20:59</p>
+            <br>
+            <p style="color: gray;">Current time: ${new Date().toLocaleTimeString()}</p>
+            <p style="color: gray;">Please return during one of the allowed time windows.</p>
+        </div>
+    `;
+    throw new Error('Access outside allowed time');
+}
+
+// ============================================================================
+// EXPERIMENTAL STIMULI
+// ============================================================================
+//
+// STRUCTURE:
+// - 6 total texts across both sessions
+// - Each session contains 3 texts (1 easy, 1 medium, 1 hard)
+// - Different texts used in morning vs evening (no repetition)
+//
+// TEXT CHARACTERISTICS:
+// - Length: ~110-125 words
+// - Genre: Factual/informative
+// - Complexity determined by lexical sophistication and syntactic structure
+//
+// QUESTIONS:
+// - 2 binary (Yes/No) questions per text
+// - Questions test factual comprehension of text content
+// - Correct answers coded as 'y' or 'n'
+// ============================================================================
+
+// Generate unique participant ID (timestamp-based)
+const PARTICIPANT_ID = 'P' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+
+// All experimental texts organized by session
+const TEXTS = {
+    // MORNING SESSION TEXTS (completed 8:00-10:59)
+    morning: [
+        {
+          "session": "morning",
+          "complexity": "easy",
+          "text": "Music that is played during surgery can help patients recover. A study was conducted by doctors in India. What they did is they played flute music to a female patient. Before a woman was having an operation, doctors gave her drugs to put her to sleep. The drugs blocked pain signals and relaxed the woman's muscles while she was asleep. However, even when the drugs made the woman sleep, the part of her brain that helps her listen stayed partly active. Doctors say she could still hear music. This means she needed fewer painkilling drugs, woke up faster, and was more alert after surgery.",
+          "question1": "Did the patient wake up faster because of the music?",
+          "answer1": "y",
+          "question2": "Was part of the patient's brain active even while she slept?",
+          "answer2": "y"
+        },
+        {
+          "session": "morning",
+          "complexity": "medium",
+          "text": "Japan has created an emergency plan to address record bear attacks. Bears have killed 13 people and injured more than 100 since April. The death toll is the highest since records began. The plan is to cut the numbers of deaths, injuries, and bear encounters. Authorities will try to reduce bear populations. Another feature is the setting of bear-capture targets. Authorities will also try to separate bear habitats from residential areas. There are two species of bear in Japan. Their numbers have surged in the past decade. The black bear population has tripled from 15,000 to 44,000. The larger and more dangerous brown bears have doubled in number.",
+          "question1": "Is the number of bear attacks lower this year than in the past?",
+          "answer1": "n",
+          "question2": "Do authorities plan to reduce the number of bears to solve the problem?",
+          "answer2": "y"
+        },
+        {
+          "session": "morning",
+          "complexity": "hard",
+          "text": "A pristine copy of the very first Superman comic has been sold at auction for an unprecedented $9.12 million. This establishes a world record for collectible publications. The exceptionally rare edition was sold by Texas-based Heritage Auctions. Their vice-president, Lon Allen, called it the \"pinnacle of comic collecting.\" He stated that Superman No. 1 represents a milestone in popular culture, and this copy is in unprecedented condition with remarkable provenance. Heritage was honored to facilitate this historic transaction. Superman No. 1 originally appeared on bookshelves in June 1939, establishing the foundation for the superhero genre and influencing countless publications.",
+          "question1": "Was this comic book sold for less than one million dollars?",
+          "answer1": "n",
+          "question2": "Is the comic described as being in excellent condition?",
+          "answer2": "y"
+        }
+    ],
+    
+    // EVENING SESSION TEXTS (completed 18:00-20:59)
+    evening: [
+        {
+          "session": "evening",
+          "complexity": "easy",
+          "text": "A scientist found a new type of bee. It has tiny horns on its head. The scientist is a bee expert. Her name is Dr Kit Prendergast. She named the bee Megachile lucifer. Lucifer is another name for the Devil. Dr Prendergast found the bee while she was studying a rare flower in Australia. She gave the bee its name because of its horns. She said the horns are very devilish. She wanted to give it a devil-like name. She also said Lucifer means light bringer in Latin. She wants to bring light to problems with saving native bees in Australia.",
+          "question1": "Did the scientist name the bee after the Devil?",
+          "answer1": "y",
+          "question2": "Did the scientist find the bee in a garden in America?",
+          "answer2": "n"
+        },
+        {
+          "session": "evening",
+          "complexity": "medium",
+          "text": "New technology from Apple could transform language learning and global communication. The company says its new AirPods Pro 3 earbuds can translate foreign languages in people's ears in real time. Transcripts of conversations will also appear on users' device screens automatically. This could seriously impact the language teaching profession. Instant translation might stop people from spending the time and money needed to learn new languages. The technology shows how computers are changing different jobs. Many teachers are concerned about their futures. They think translation technology will hurt their careers.",
+          "question1": "Can the new earbuds translate what someone is saying in real time?",
+          "answer1": "y",
+          "question2": "Do language teachers believe this technology will help their careers?",
+          "answer2": "n"
+        },
+        {
+          "session": "evening",
+          "complexity": "hard",
+          "text": "Young people worldwide are protesting against their governments. Generation Z (people born between 1996 and 2010) is expressing discontent with their leaders. They are concerned about inequality, corruption, nepotism, corporate greed, and bleak career prospects. This week in Madagascar, protesters helped remove the country's president through sustained civil resistance. In Morocco, thousands marched demanding comprehensive improvements to healthcare and education systems. In Kenya, demonstrators took to the streets against tax increases and corruption. Sociologists attribute this activism to frustration with economic conditions and awareness through social media. The protests demonstrate a shift in political engagement.",
+          "question1": "Are the protests only happening in Madagascar?",
+          "answer1": "n",
+          "question2": "Are young people protesting because they are happy with the economy?",
+          "answer2": "n"
+        }
+    ]
+};
+
+// Select texts for current session
+const session_texts = TEXTS[SESSION];
+
+// ============================================================================
+// INITIALIZE jsPsych
+// ============================================================================
+//
+// The jsPsych object controls experiment flow and data collection
+// on_finish: Function called when experiment completes
+// - Automatically saves all data as CSV file
+// - Filename includes session type and participant ID for organization
+// ============================================================================
+
+const jsPsych = initJsPsych({
+    on_finish: function() {
+        // Download data as CSV file when experiment completes
+        jsPsych.data.get().localSave('csv', `reading_experiment_${SESSION}_${PARTICIPANT_ID}.csv`);
+    }
+});
+
+// ============================================================================
+// EXPERIMENT TIMELINE
+// ============================================================================
+//
+// The timeline is an array of trial objects that define the experiment sequence
+// Each trial object specifies:
+// - type: Which jsPsych plugin to use
+// - stimulus: What to display
+// - choices: Which keys are valid responses
+// - data: What information to save
+// - on_finish: Any processing to do after trial completes
+// ============================================================================
+
+let timeline = [];
+
+// ============================================================================
+// ENGLISH PROFICIENCY ASSESSMENT (MORNING SESSION ONLY)
+// ============================================================================
+//
+// PURPOSE: Control variable to assess participants' English language background
+// TIMING: Only administered during morning session (not repeated in evening)
+// FORMAT: Multiple choice with 7 levels from A1 (beginner) to Native Speaker
+// DATA SAVED: Participant's self-reported English proficiency level
+//
+// RATIONALE: English proficiency could affect reading speed and comprehension,
+// so we collect this information to account for individual differences in
+// language ability when analyzing results.
+// ============================================================================
+
+if (SESSION === 'morning') {
+    const english_level = {
+        type: jsPsychSurveyMultiChoice,
+        preamble: '<h2>Background Information</h2>',
+        questions: [
+            {
+                prompt: "What is your English proficiency level?",
+                name: 'english_level',
+                options: [
+                    'A1 - Beginner', 
+                    'A2 - Elementary', 
+                    'B1 - Intermediate', 
+                    'B2 - Upper Intermediate', 
+                    'C1 - Advanced', 
+                    'C2 - Proficient', 
+                    'Native Speaker'
+                ],
+                required: true
+            }
+        ],
+        data: {
+            task: 'english_level',
+            session: SESSION,
+            participant_id: PARTICIPANT_ID
+        }
+    };
+    
+    timeline.push(english_level);
+}
+
+// ============================================================================
+// STANFORD SLEEPINESS SCALE (SSS)
+// ============================================================================
+//
+// PURPOSE: Measure current fatigue/alertness level at start of each session
+// TIMING: Administered at beginning of BOTH morning and evening sessions
+// FORMAT: 7-point Likert scale (1 = wide awake, 7 = nearly asleep)
+// 
+// RATIONALE: This is our manipulation check for the time-of-day manipulation.
+// We expect evening SSS scores to be higher (more fatigued) than morning scores,
+// which would validate that time-of-day is actually affecting participant state.
+//
+// REFERENCE: Hoddes, E., Zarcone, V., Smythe, H., Phillips, R., & Dement, W. C. (1973). 
+// Quantification of sleepiness: a new approach. Psychophysiology, 10(4), 431-436.
+// ============================================================================
+
+const sss_trial = {
+    type: jsPsychSurveyLikert,
+    preamble: `<div class="instructions">
+        <h2>Stanford Sleepiness Scale</h2>
+        <p>Please rate your current level of alertness:</p>
+    </div>`,
+    questions: [
+        {
+            prompt: "How do you feel right now?",
+            labels: [
+                "1 - Feeling active, vital, alert, or wide awake",
+                "2 - Functioning at high levels, but not at peak",
+                "3 - Awake, but relaxed; responsive but not fully alert",
+                "4 - Somewhat foggy, let down",
+                "5 - Foggy; losing interest in remaining awake",
+                "6 - Sleepy, woozy, fighting sleep",
+                "7 - No longer fighting sleep, sleep onset soon"
+            ],
+            required: true
+        }
+    ],
+    data: {
+        task: 'sss',
+        session: SESSION,
+        participant_id: PARTICIPANT_ID
+    }
+};
+
+timeline.push(sss_trial);
+
+// ============================================================================
+// INSTRUCTION SCREEN
+// ============================================================================
+//
+// PURPOSE: Inform participants about task requirements and controls
+// DISPLAY: Session-specific instructions with time window
+// RESPONSE: Press SPACE to continue
+//
+// KEY INSTRUCTIONS:
+// - Read texts at own pace (no time limit)
+// - Press SPACE after finishing reading
+// - Answer questions with Y (Yes) or N (No) keys
+// - Use English keyboard layout (important for Y/N keys)
+// ============================================================================
+
+const time_range = SESSION === 'morning' ? '(8:00-10:00)' : '(18:00-20:00)';
+const session_name = SESSION.toUpperCase();
+
+const instructions = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <div class="instructions">
+            <h2>${session_name} SESSION ${time_range}</h2>
+            <h3>Welcome to the Reading Comprehension Study!</h3>
+            
+            <p>You will read <strong>3 texts</strong> and answer questions about them.</p>
+            
+            <p><strong>Instructions:</strong></p>
+            <ul>
+                <li>Read each text carefully at your own pace</li>
+                <li>Press <strong>SPACE</strong> when you finish reading</li>
+                <li>Answer questions by pressing <strong>Y</strong> (Yes) or <strong>N</strong> (No)</li>
+            </ul>
+            
+            <p style="color: orange; font-weight: bold;">⚠️ IMPORTANT: Use ENGLISH keyboard layout!</p>
+            
+            <p class="hint">Press SPACE to begin</p>
+        </div>
+    `,
+    choices: [' '],
+    data: {
+        task: 'instructions',
+        session: SESSION,
+        participant_id: PARTICIPANT_ID
+    }
+};
+
+timeline.push(instructions);
+
+// ============================================================================
+// MAIN EXPERIMENTAL TRIALS
+// ============================================================================
+//
+// STRUCTURE: For each text, we present:
+// 1. Reading trial (text display + reading time measurement)
+// 2. Question 1 (comprehension + response time measurement)
+// 3. Question 2 (comprehension + response time measurement)
+//
+// DATA COLLECTED PER TEXT:
+// - Reading time: Milliseconds from text display until SPACE press
+// - Text content: The actual text displayed
+// - Text complexity: Easy, medium, or hard
+//
+// DATA COLLECTED PER QUESTION:
+// - Question text: The question displayed
+// - Participant response: 'y' or 'n'
+// - Correct answer: 'y' or 'n'
+// - Accuracy: 1 (correct) or 0 (incorrect)
+// - Response time: Milliseconds from question display until Y/N press
+//
+// EXPERIMENTAL CONTROL:
+// - Texts presented in fixed order (easy → medium → hard)
+// - No time limit on reading (self-paced)
+// - No feedback given on correctness
+// ============================================================================
+
+session_texts.forEach((text_data, text_idx) => {
+    
+    // ------------------------------------------------------------------------
+    // READING TRIAL
+    // ------------------------------------------------------------------------
+    // Displays the text and measures how long participant takes to read it
+    // Participant presses SPACE when finished reading
+    // Reading time (RT) is our primary dependent variable for reading speed
+    
+    const reading_trial = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `
+            <div class="reading-text">
+                ${text_data.text}
+            </div>
+            <div class="hint">Press SPACE when finished reading</div>
+        `,
+        choices: [' '], // Only SPACE key accepted
+        data: {
+            task: 'reading',
+            session: SESSION,
+            text_number: text_idx + 1, // 1-indexed for clarity
+            complexity: text_data.complexity,
+            text: text_data.text,
+            participant_id: PARTICIPANT_ID
+        },
+        on_finish: function(data) {
+            // Save reaction time as "reading_time" for clarity
+            data.reading_time = data.rt;
+        }
+    };
+    
+    timeline.push(reading_trial);
+    
+    // ------------------------------------------------------------------------
+    // COMPREHENSION QUESTION 1
+    // ------------------------------------------------------------------------
+    // Binary yes/no question testing understanding of text content
+    // Measures both accuracy and response time
+    
+    const question1_trial = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `
+            <div class="question-text">
+                ${text_data.question1}
+            </div>
+            <div class="hint">Press Y (Yes) or N (No)</div>
+        `,
+        choices: ['y', 'n'], // Only Y and N keys accepted
+        data: {
+            task: 'question',
+            session: SESSION,
+            text_number: text_idx + 1,
+            complexity: text_data.complexity,
+            question_number: 1,
+            question: text_data.question1,
+            correct_answer: text_data.answer1,
+            participant_id: PARTICIPANT_ID
+        },
+        on_finish: function(data) {
+            // Store response and calculate accuracy
+            data.response = data.response;
+            data.response_time = data.rt;
+            // Accuracy: 1 if response matches correct answer, 0 otherwise
+            data.accuracy = (data.response === data.correct_answer) ? 1 : 0;
+        }
+    };
+    
+    timeline.push(question1_trial);
+    
+    // ------------------------------------------------------------------------
+    // COMPREHENSION QUESTION 2
+    // ------------------------------------------------------------------------
+    // Second binary question for the same text
+    // Same structure as Question 1
+    
+    const question2_trial = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `
+            <div class="question-text">
+                ${text_data.question2}
+            </div>
+            <div class="hint">Press Y (Yes) or N (No)</div>
+        `,
+        choices: ['y', 'n'],
+        data: {
+            task: 'question',
+            session: SESSION,
+            text_number: text_idx + 1,
+            complexity: text_data.complexity,
+            question_number: 2,
+            question: text_data.question2,
+            correct_answer: text_data.answer2,
+            participant_id: PARTICIPANT_ID
+        },
+        on_finish: function(data) {
+            data.response = data.response;
+            data.response_time = data.rt;
+            data.accuracy = (data.response === data.correct_answer) ? 1 : 0;
+        }
+    };
+    
+    timeline.push(question2_trial);
+});
+
+// ============================================================================
+// THANK YOU / DEBRIEF SCREEN
+// ============================================================================
+//
+// PURPOSE: 
+// - Thank participant for completing session
+// - Remind about second session if this was morning
+// - Confirm both sessions complete if this was evening
+// - Trigger automatic data download
+//
+// DATA DOWNLOAD:
+// When participant presses SPACE, the on_finish function in jsPsych 
+// initialization triggers, saving all data as CSV file
+// ============================================================================
+
+const thanks_message = SESSION === 'morning' 
+    ? `<h2>Thank you for completing the MORNING session!</h2>
+       <p style="font-size: 16px; color: gray;">Please return for the EVENING session (18:00-20:00)</p>`
+    : `<h2>Thank you for completing the EVENING session!</h2>
+       <p>You have now completed BOTH sessions:</p>
+       <p>✓ MORNING<br>✓ EVENING</p>
+       <p style="font-size: 18px; color: green;">Thank you for your participation in this study!</p>`;
+
+const thanks = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+        <div class="instructions">
+            ${thanks_message}
+            
+            <p><strong>IMPORTANT:</strong> Your data will download automatically when you press SPACE.</p>
+            <p><strong>Please send the downloaded CSV file to the researcher!</strong></p>
+            
+            <p class="hint">Press SPACE to download your data and finish</p>
+        </div>
+    `,
+    choices: [' '],
+    data: {
+        task: 'thanks',
+        session: SESSION,
+        participant_id: PARTICIPANT_ID
+    }
+};
+
+timeline.push(thanks);
+
+// ============================================================================
+// RUN EXPERIMENT
+// ============================================================================
+//
+// This starts the experiment by running through all trials in the timeline
+// Timeline order:
+// 1. English proficiency (morning only)
+// 2. Stanford Sleepiness Scale
+// 3. Instructions
+// 4. Text 1 (easy): Reading → Question 1 → Question 2
+// 5. Text 2 (medium): Reading → Question 1 → Question 2
+// 6. Text 3 (hard): Reading → Question 1 → Question 2
+// 7. Thank you screen (triggers data download)
+//
+// TOTAL TRIALS PER SESSION: 
+// - Morning: 12 trials (proficiency + SSS + instructions + 3 texts × 3 + thanks)
+// - Evening: 11 trials (SSS + instructions + 3 texts × 3 + thanks)
+//
+// EXPECTED DURATION: 8-12 minutes per session
+// ============================================================================
+
+jsPsych.run(timeline);
+
+// ============================================================================
+// END OF EXPERIMENT
+// ============================================================================
+
+</script>
+</html>
